@@ -10,16 +10,16 @@ This project extends **PawPal+ (AI110 Module 2)**. My original application store
 - Create one-time, daily, or weekly tasks, and mark tasks completed or reopened.
 - Identify incomplete overdue tasks and tasks scheduled at the **exact same time**.
 - Generate a **rules-only care plan** without a key or paid service.
-- Optionally ask an OpenAI language model for recommendations based on the real tasks in the app.
+- Ask a **free local Ollama language model** for grounded recommendations without an API key; optional OpenAI mode remains available for users who have API access.
 - Check AI output before showing it. If validation fails, the app returns to the labeled rules-only plan.
 - Keep a person in control: plans are recommendations and do not automatically update tasks.
 
-**Important distinction:** The rules-only preview uses fixed Python logic, **not a language model**. The optional AI mode requires API access and has not been live-tested for this submission. The integrated reliability/guardrail system and automated tests can be demonstrated without paying for API calls.
+**Important distinction:** The rules-only preview uses fixed Python logic, **not a language model**. The new **Local AI — Ollama** mode calls a downloaded model on your own computer, without a paid API key. Its HTTP integration has been tested with simulated responses, but a real local Ollama run still needs to be verified on your machine. The optional OpenAI mode is not required.
 
 ## Architecture overview
 Mermaid source: [`diagrams/architecture.mmd`](diagrams/architecture.mmd). Existing class diagram: [`diagrams/uml.mmd`](diagrams/uml.mmd).
 
-The flow is: **Streamlit input → stored pet/task records → retrieval → rule-based baseline → optional LLM → strict validation → displayed plan → human review**. If model output is invalid or the request fails, the system shows the baseline plan instead. Tests exercise both the baseline and the validation/fallback paths with a fake model client; no real AI API call is required to run the tests.
+The flow is: **Streamlit input → stored pet/task records → retrieval → rule-based baseline → optional local/cloud LLM → strict validation → displayed plan → human review**. If model output is invalid or the request fails, the system shows the baseline plan instead. Tests exercise both the baseline and the validation/fallback paths with a fake model client; no real model call is required to run the tests.
 
 ## How to run it (Windows / VS Code)
 1. Clone this repository and open the project folder in VS Code.
@@ -41,9 +41,19 @@ In **Command Prompt**, activate with `.venv\Scripts\activate.bat` instead. Then 
 
 You can also run the existing command-line scheduler demonstration with `python main.py`.
 
-**No API key needed:** In the **AI Planner** tab, select **Rules-only preview (no API key)**.
+**Rules-only mode (no installation beyond Python):** In the AI Planner tab, choose **Rules-only preview**.
 
-**Optional API mode:** Select **AI recommendations** and supply an OpenAI API key from https://platform.openai.com/api-keys, or set `OPENAI_API_KEY` in your environment. This service may incur charges. Never put the key into source code, screenshots, or a Git commit. A free local LLM is a future option, but **Ollama is not integrated into this version**.
+### Free local AI with Ollama (Windows)
+1. Install Ollama from https://ollama.com/download/windows and open the Ollama application.
+2. In a new VS Code terminal, download the model: `ollama pull gemma3:1b` (approximately 806 MB).
+3. Check that Ollama is running: `ollama list`. If needed, start the Ollama application from the Windows Start menu; its API is normally at `http://127.0.0.1:11434`.
+4. Launch PawPal+: `python -m streamlit run app.py`.
+5. Add a pet and a pending task, open **AI Planner**, choose **Local AI — Ollama (free, no API key)**, and click **Generate daily care plan**.
+6. Confirm the label says **Result: AI (local Ollama)**. A rules-only result with a warning means the call or validation failed. Check that Ollama is running, the model is downloaded, and try again.
+
+Ollama requires local disk/RAM and CPU/GPU processing. Smaller models may return invalid JSON or make mistakes; the system checks outputs and falls back when needed. For a larger compatible model, try `ollama pull gemma3:4b`, then select `gemma3:4b` in the UI. No API key is used for local mode.
+
+**Optional OpenAI cloud mode:** The OpenAI API option remains for compatibility and requires a separately billed API key. It is unnecessary for the course demonstration. Keep secrets out of GitHub. The Python `openai` dependency is installed by `requirements.txt`, but installing the library does not itself incur API charges.
 
 ## Sample interactions and outputs
 The following are reproducible **rules-only** examples from a fixed test time of **November 22, 2026, at 12:00 PM**. The words in optional AI mode may differ.
@@ -65,9 +75,9 @@ The following are reproducible **rules-only** examples from a fixed test time of
 I reused `Scheduler.organize_tasks()` from my Module 2 project instead of writing a new scheduling system. This kept the code modular and prevented duplicate logic. The retrieval and baseline rules produce a dependable fallback, while an optional language model can write more flexible explanations. Strict validation prevents fabricated task IDs or unsafe priority downgrades, but it cannot fully verify whether natural-language explanations are true. The planner relies on user-entered data and does not offer medical advice.
 
 ## Testing summary
-**Development test run:** `python -m pytest -q` → **42 passed, 0 failed** (27 original/Task Management tests + 15 AI planner tests). This includes incorrect fake model responses, exceptions, missing records, and task-state changes. See [`tests/EVALUATION.md`](tests/EVALUATION.md) for test-by-test outcomes and honest manual-test status.
+**Development test run:** `python -m pytest -q` → **48 passed, 0 failed** (27 original/Task Management tests + 15 AI planner tests + 6 mocked Ollama integration tests). This includes incorrect fake model responses, exceptions, missing records, and task-state changes. See [`tests/EVALUATION.md`](tests/EVALUATION.md) for test-by-test outcomes and honest manual-test status.
 
-**What worked:** The rule-based baseline and rejection/fallback logic passed the automated cases; the rules-only preview was also manually reported working. **What is not yet verified:** A live external AI request, the quality of actual model wording, and a complete end-to-end browser test. The scheduled-time selector bug was fixed and manually confirmed.
+**What worked:** The rule-based baseline and rejection/fallback logic passed the automated cases; the rules-only preview was also manually reported working. **What is not yet verified:** A live Ollama model response on the user’s PC, a live external API request, the quality of actual model wording, and a complete end-to-end browser test. The scheduled-time selector bug was fixed and manually confirmed.
 
 ## Limitations and future improvements
 - Streamlit session storage is temporary; no persistent database has been added.
@@ -75,7 +85,7 @@ I reused `Scheduler.organize_tasks()` from my Module 2 project instead of writin
 - Overdue only means **unmarked and past the scheduled time**, not necessarily forgotten.
 - Optional model explanations can contain mistakes despite structural checks.
 - A user must review recommendations and confirm task completion.
-- Future upgrades: persistent records, duration-aware scheduling, more human evaluations, and an optional locally hosted model.
+- Future upgrades: persistent records, duration-aware scheduling, and more human evaluations of real local-model responses.
 
 ## Reflection
 This project taught me to improve existing code rather than replace it. The main lesson was that testing and guardrails are part of the system, not extra scripts added after the fact. My graded **Reflection and Ethics** responses, including one AI suggestion I accepted and one I revised, are in [`model_card.md`](model_card.md).

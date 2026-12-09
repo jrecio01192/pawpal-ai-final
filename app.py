@@ -7,7 +7,7 @@ import streamlit as st
 
 from pawpal_system import Owner, Pet, Scheduler
 from task_management import create_care_task, task_status
-from ai_planner import generate_daily_plan, owner_record_signature
+from ai_planner import generate_daily_plan, owner_record_signature, DEFAULT_OLLAMA_MODEL
 
 
 st.set_page_config(page_title="PawPal+", page_icon="🐾", layout="centered")
@@ -235,47 +235,71 @@ with planner_tab:
         plan_date = st.date_input("Plan for", value=date.today(), key="planner_date")
         plan_mode = st.radio(
             "Planning mode",
-            ["Rules-only preview (no API key)", "AI recommendations (API key required)"],
+            [
+                "Rules-only preview (no API key)",
+                "Local AI — Ollama (free, no API key)",
+                "OpenAI API (optional, paid)",
+            ],
             key="planner_mode",
-            help="AI mode uses an external language model to prioritize and explain your real tasks.",
+            help="Local AI runs on your computer through Ollama. Rules-only mode is not language-model AI.",
         )
-        use_ai = plan_mode.startswith("AI recommendations")
+        use_ai = not plan_mode.startswith("Rules-only")
+        provider = "ollama" if plan_mode.startswith("Local AI") else "openai"
         api_key = ""
-        if use_ai:
+        selected_model = None
+        if use_ai and provider == "ollama":
+            selected_model = st.text_input(
+                "Local Ollama model", value=DEFAULT_OLLAMA_MODEL, key="planner_ollama_model",
+                help="First install Ollama and run: ollama pull gemma3:1b",
+            ).strip() or DEFAULT_OLLAMA_MODEL
+            st.caption(
+                "Runs locally at http://127.0.0.1:11434; no OpenAI key or paid cloud API required. "
+                "Install Ollama and download the model before generating a plan. "
+                "Local models may still produce incorrect recommendations; validation is required."
+            )
+        elif use_ai:
             api_key = st.text_input(
                 "OpenAI API key", type="password", key="planner_api_key",
-                help="Not written to project files, but kept in this browser session. Alternatively set OPENAI_API_KEY in your environment.",
+                help="Only needed for the optional OpenAI mode. Never commit your key to GitHub.",
             ) or os.getenv("OPENAI_API_KEY", "")
             st.caption(
-                "AI requests send task names, pet names, scheduled dates, and nearby vet "
-                "visit dates to the selected model. API usage may be billed separately. "
-                "Avoid entering sensitive medical details in task names."
+                "OpenAI requests send task names, pet names, scheduled dates, and nearby "
+                "vet visit dates to the service provider. API usage may be billed."
             )
         if st.button("Generate daily care plan", type="primary", key="generate_care_plan"):
-            if use_ai and not api_key.strip():
-                st.error("Enter an OpenAI API key to run AI mode, or choose Rules-only preview.")
+            if use_ai and provider == "openai" and not api_key.strip():
+                st.error("Enter an OpenAI API key, or choose the free Ollama or rules-only mode.")
             else:
                 with st.spinner("Reviewing your scheduled tasks..."):
                     result = generate_daily_plan(
                         owner, plan_date, now=datetime.now(),
-                        use_ai=use_ai, api_key=api_key,
+                        use_ai=use_ai, api_key=api_key, provider=provider,
+                        model=selected_model,
                     )
                 st.session_state.care_plan_result = result
                 st.session_state.care_plan_signature = owner_record_signature(owner)
                 st.session_state.care_plan_date = plan_date
                 st.session_state.care_plan_mode = plan_mode
+                st.session_state.care_plan_model = selected_model
 
         result = st.session_state.get("care_plan_result")
         if result:
             if (st.session_state.get("care_plan_signature") != owner_record_signature(owner)
                     or st.session_state.get("care_plan_date") != plan_date
-                    or st.session_state.get("care_plan_mode") != plan_mode):
+                    or st.session_state.get("care_plan_mode") != plan_mode
+                    or st.session_state.get("care_plan_model") != selected_model):
                 st.info("Your records or planner settings changed. Generate a new plan to see current results.")
             else:
                 st.caption(f"Result: {result.mode}")
                 if result.warning:
                     st.warning(result.warning)
                 st.write(result.summary)
+                conflicting_count = sum(item.conflict for item in result.items)
+                if conflicting_count:
+                    st.warning(
+                        f"Scheduling conflict detected: {conflicting_count} pending "
+                        "task(s) share a scheduled time. Review the tasks below."
+                    )
                 if result.items:
                     for item in result.items:
                         with st.container(border=True):

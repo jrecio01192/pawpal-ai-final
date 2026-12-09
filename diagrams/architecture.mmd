@@ -3,12 +3,14 @@ flowchart TD
   UI --> DB[(Session data: Owner / Pet / Task / VetVisit)]
   DB --> RET[Retriever: pending selected-day and overdue tasks]
   RET --> BASE[Rule-based baseline: priorities and conflicts]
-  BASE --> G{AI mode selected and key provided?}
-  G -->|No| LOCAL[Clearly labeled rules-only preview]
-  G -->|Yes| LLM[OpenAI Responses API: grounded priority explanations]
-  LLM --> VAL{Validate exact task IDs, complete coverage, priorities}
+  BASE --> G{Planning mode chosen?}
+  G -->|Rules-only| LOCAL[Clearly labeled rules-only preview]
+  G -->|Free local AI| OLLAMA[Ollama localhost API: gemma3:1b]
+  G -->|Optional cloud AI| LLM[OpenAI Responses API]
+  OLLAMA --> VAL{Validate exact task IDs, complete coverage, priorities}
+  LLM --> VAL
   VAL -->|Pass| RESULT[Validated AI suggestions]
-  VAL -->|Fail or API error| LOCAL
+  VAL -->|Fail or request error| LOCAL
   RESULT --> UI2[Results shown in Streamlit]
   LOCAL --> UI2
   UI2 --> H[Human reviews actions]
@@ -16,6 +18,6 @@ flowchart TD
   TASKS --> DB
   BASE --> LOG[Event logging]
   VAL --> LOG
-  TEST[Pytest evaluation + fake model responses] --> RET
+  TEST[Pytest evaluation + fake model and HTTP responses] --> RET
   TEST --> BASE
   TEST --> VAL

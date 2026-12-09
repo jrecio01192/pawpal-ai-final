@@ -6,10 +6,11 @@
 python -m pytest -q
 ```
 
-**Recorded development run:** **42 passed, 0 failed** on November 22, 2026.
+**Recorded development run:** **48 passed, 0 failed** in the updated development environment on December 8, 2026.
 - **27 tests:** Original PawPal+ and Task Management functionality.
 - **15 tests:** Daily planner retrieval, validation, and safe fallback.
-- **AI test method:** Simulated model responses, **not** paid or live OpenAI calls.
+- **6 tests:** Mocked Ollama local HTTP request, schema, model selection, offline failure, malformed JSON, and fabricated task detection.
+- **AI test method:** Simulated model responses, **not** paid or live Ollama/OpenAI calls.
 
 ## Automated evaluation results
 
@@ -39,13 +40,14 @@ python -m pytest -q
 | Scheduled-time picker accepts selected time | **Pass — user-confirmed** | User reported the time-selector fix worked |
 | Complete end-to-end browser run with all scenarios | Not fully verified | Only the above actions are confirmed |
 | Live OpenAI AI recommendation | Not tested | Paid API access intentionally not used |
-| Local Ollama model integration | Not implemented | Suggested future improvement, not part of current submission |
+| Local Ollama code integration | **Pass — mocked HTTP only** | Six integration tests passed without contacting a running model |
+| Live Ollama model recommendation | Not tested | Requires Ollama and `gemma3:1b` on the user’s computer; confirm in Streamlit |
 
 ## Interpretation
-The automated results demonstrate that retrieval, baseline priorities, data checks, and the model-response fallback logic behave as designed in the tested cases. **They do not establish that a real LLM will answer correctly or that the whole Streamlit interface is bug-free.** In particular, validation checks IDs, basic structure, and priority floors—not the truth of every natural-language claim.
+The automated results demonstrate that retrieval, baseline priorities, data checks, and the model-response fallback logic behave as designed in the tested cases. **They do not establish that a real Ollama or cloud LLM will answer correctly or that the whole Streamlit interface is bug-free.** In particular, validation checks IDs, basic structure, and priority floors—not the truth of every natural-language claim.
 
 ## Improvements identified
 1. Add persistent storage so restarting a Streamlit session does not lose records.
 2. Support overlapping task durations and realistic scheduling constraints.
-3. Gather human ratings of model explanations after connecting a real local or cloud model.
+3. Gather human ratings of actual local Ollama model explanations after a live run.
 4. Add more browser-level integration tests.
